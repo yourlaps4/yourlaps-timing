@@ -1,0 +1,9 @@
+{
+  "appId": "com.yourlaps.timing",
+  "appName": "YourLaps Timing",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}

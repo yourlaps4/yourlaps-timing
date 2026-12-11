@@ -1,0 +1,24 @@
+{
+  "name": "yourlaps-timing",
+  "version": "1.0.0",
+  "description": "YourLaps Sports Timing – timing manual por Timing Point para RaceResult (Android/PWA, offline)",
+  "private": true,
+  "scripts": {
+    "serve": "npx http-server www -p 8080 -c-1",
+    "sync": "npx cap sync android",
+    "apk": "npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/filesystem": "^6.0.4",
+    "@capacitor/share": "^6.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "sql.js": "^1.17.0",
+    "tesseract.js": "^5.1.1",
+    "tesseract.js-core": "^5.1.1",
+    "@tesseract.js-data/eng": "^1.0.0"
+  }
+}
