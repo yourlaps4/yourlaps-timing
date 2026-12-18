@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0d10">
+<meta name="mobile-web-app-capable" content="yes">
+<title>YourLaps Timing</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <!-- Configuración inicial -->
+  <section id="setup" class="screen hidden">
+    <div class="setup-card">
+      <img src="img/logo.png" alt="YourLaps Sports Timing" class="setup-logo">
+      <h1>Timing manual por Timing Point</h1>
+      <p>Carga el archivo de evento de RaceResult (<b>.ses</b>) o el paquete de evento (<b>.json</b>) que te compartió el coordinador.</p>
+      <label class="btn primary big file">Cargar archivo de evento
+        <input type="file" id="setupFile" accept=".ses,.json,application/octet-stream,application/json" hidden>
+      </label>
+      <p class="muted small" id="setupMsg"></p>
+    </div>
+  </section>
+
+  <!-- App principal -->
+  <section id="main" class="screen hidden">
+    <header class="topbar">
+      <button class="tp-chip" id="tpChip" title="Cambiar timing point"><span class="dot" id="tpDot"></span><span id="tpName">—</span></button>
+      <div class="top-right">
+        <span class="net" id="netState" title="Conexión">●</span>
+        <span class="sync" id="syncState"></span>
+      </div>
+    </header>
+
+    <!-- CRONOMETRAJE -->
+    <div class="view" id="v-timing">
+      <div class="clock-row">
+        <div class="clock" id="clock">0:00:00:00</div>
+        <div class="clock-sub"><span id="clockDay">Día 1</span> · <span id="clockLocal"></span> <span id="clockWarn" class="warn hidden">⚠ reloj</span></div>
+      </div>
+      <div class="queue hidden" id="queueBar"></div>
+      <div class="bib-row">
+        <div class="bib-display" id="bibDisplay"><span id="bibText"></span><span class="caret"></span></div>
+        <div class="bib-info" id="bibInfo">Escribe el bib y pulsa GUARDAR</div>
+      </div>
+      <div class="keypad" id="keypad">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="C" class="fn">C</button><button data-k="0">0</button><button data-k="B" class="fn">⌫</button>
+      </div>
+      <div class="actions">
+        <button class="btn stamp" id="btnStamp" title="Marca solo el tiempo (llegadas en grupo). Luego asigna bibs en orden."><span>⏱</span>TIEMPO</button>
+        <button class="btn ocr" id="btnOcr" title="Leer bib con la cámara"><span>📷</span>OCR</button>
+        <button class="btn save" id="btnSave"><span>✔</span>GUARDAR</button>
+      </div>
+      <div class="counts" id="counts"></div>
+      <ul class="list recent" id="recent"></ul>
+    </div>
+
+    <!-- PENDIENTES -->
+    <div class="view hidden" id="v-pending">
+      <div class="pend-head">
+        <div class="big-num"><b id="pendCount">0</b><span>pendientes en <span id="pendTp"></span></span></div>
+        <div class="pend-sync"><span id="pendSync" class="muted small"></span> <button class="btn small" id="btnSyncNow">↻ Actualizar</button></div>
+      </div>
+      <div class="chips" id="pendContests"></div>
+      <input type="search" id="pendSearch" placeholder="Buscar bib o nombre" class="full">
+      <div class="row gap">
+        <select id="pendMode" class="grow">
+          <option value="pending">Pendientes</option>
+          <option value="passed">Ya pasaron</option>
+          <option value="out">Fuera (DNF/DNS/DSQ)</option>
+          <option value="all">Todos</option>
+        </select>
+        <select id="pendSort" class="grow">
+          <option value="bib">Bib</option>
+          <option value="last">Último visto</option>
+          <option value="name">Nombre</option>
+        </select>
+      </div>
+      <ul class="list" id="pendList"></ul>
+      <div class="sticky-actions">
+        <button class="btn" id="btnSharePending">Compartir lista de pendientes</button>
+      </div>
+    </div>
+
+    <!-- ESTADOS -->
+    <div class="view hidden" id="v-status">
+      <div class="card">
+        <h3>Marcar estado de un bib</h3>
+        <div class="row gap">
+          <input type="number" inputmode="numeric" id="stBib" placeholder="Bib" class="w-bib">
+          <select id="stCode">
+            <option value="DNF">DNF – Abandono</option>
+            <option value="DNS">DNS – No salió</option>
+            <option value="DSQ">DSQ – Descalificado</option>
+            <option value="OK">OK – Sigue en carrera</option>
+            <option value="MED">MED – Atención médica</option>
+            <option value="INFO">INFO – Aviso</option>
+          </select>
+        </div>
+        <div class="muted small" id="stWho"></div>
+        <input type="text" id="stNote" placeholder="Nota (motivo, ubicación, quién lo reporta…)">
+        <button class="btn primary" id="btnAddStatus">Guardar estado</button>
+      </div>
+      <div class="row between">
+        <h3>Estados registrados <span class="muted" id="stCount"></span></h3>
+        <div class="row gap">
+          <button class="btn small" id="btnStatusCsv">CSV</button>
+        </div>
+      </div>
+      <div class="share-row">
+        <span class="muted small">Compartir pendientes de envío:</span>
+        <button class="btn small wa" data-share-all="whatsapp">WhatsApp</button>
+        <button class="btn small" data-share-all="sms">SMS</button>
+        <button class="btn small" data-share-all="email">Correo</button>
+        <button class="btn small" data-share-all="other">Otro</button>
+      </div>
+      <ul class="list" id="statusList"></ul>
+    </div>
+
+    <!-- ENVIAR -->
+    <div class="view hidden" id="v-export">
+      <div class="card">
+        <h3>Archivo de tiempos para RaceResult</h3>
+        <label class="field">Timing Point
+          <select id="exTp"></select>
+        </label>
+        <div class="muted small" id="exSummary"></div>
+        <label class="check"><input type="checkbox" id="exOnlyNew"> Solo registros nuevos (no enviados aún)</label>
+        <div class="muted small">Nombre: <code id="exName"></code></div>
+        <pre class="preview" id="exPreview"></pre>
+        <div class="row gap wrap">
+          <button class="btn primary grow" id="btnExShare">Enviar CSV (WhatsApp, correo, Drive…)</button>
+          <button class="btn" id="btnExDownload">Descargar</button>
+        </div>
+        <p class="muted small">Formato y separador se cambian en Ajustes → Archivo CSV.</p>
+      </div>
+      <div class="card">
+        <h3>Respaldo y consolidación</h3>
+        <p class="muted small">El respaldo incluye todos los registros y estados de este dispositivo. Puedes importar respaldos de otros dispositivos para ver un consolidado (los registros importados no se mezclan con el CSV de este dispositivo salvo que lo indiques).</p>
+        <div class="row gap wrap">
+          <button class="btn" id="btnBackup">Enviar respaldo (.json)</button>
+          <label class="btn file">Importar respaldo<input type="file" id="importBackup" accept=".json,application/json" hidden></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- AJUSTES -->
+    <div class="view hidden" id="v-settings">
+      <div class="card">
+        <h3>Evento</h3>
+        <div id="evInfo" class="small"></div>
+        <div class="row gap wrap">
+          <label class="btn file">Cargar otro .ses / .json<input type="file" id="evFile" accept=".ses,.json,application/octet-stream,application/json" hidden></label>
+          <button class="btn" id="btnEvPackage">Compartir paquete de evento</button>
+        </div>
+        <p class="muted small">El paquete (.json) es liviano (sin correos ni pagos) para cargarlo en los demás dispositivos del equipo.</p>
+      </div>
+      <div class="card">
+        <h3>Este dispositivo</h3>
+        <label class="field">Timing Point<select id="cfgTp"></select></label>
+        <label class="field">Nombre del dispositivo / operador<input type="text" id="cfgDevice" maxlength="24" placeholder="p.ej. JUAN-CEL1"></label>
+      </div>
+      <div class="card">
+        <h3>Formato de hora (RaceResult)</h3>
+        <label class="check"><input type="checkbox" id="cfgAlwaysDay"> Incluir siempre el día (0:HH:MM:SS el primer día)</label>
+        <label class="field">Decimales de segundo
+          <select id="cfgDecimals"><option value="0">0 – HH:MM:SS</option><option value="1">1 – .d</option><option value="2">2 – .dd</option><option value="3">3 – .ddd</option></select>
+        </label>
+        <p class="muted small" id="fmtExplain"></p>
+      </div>
+      <div class="card">
+        <h3>Archivo CSV</h3>
+        <label class="field">Separador
+          <select id="cfgSep"><option value=",">Coma ( , )</option><option value=";">Punto y coma ( ; )</option><option value="\t">Tabulador</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="cfgHeader"> Incluir encabezado (Bib, Time)</label>
+        <label class="check"><input type="checkbox" id="cfgIncTp"> Incluir columna TimingPoint</label>
+        <label class="check"><input type="checkbox" id="cfgFirstOnly"> Exportar solo el primer paso de cada bib</label>
+      </div>
+      <div class="card">
+        <h3>Reloj</h3>
+        <p class="small">Hora del dispositivo: <b id="devClock"></b> · Corrección: <b id="offsetTxt"></b></p>
+        <label class="field">Corrección manual (segundos que el dispositivo va adelantado)<input type="number" step="0.1" id="cfgOffset"></label>
+        <button class="btn" id="btnCheckClock">Comprobar reloj con servidor</button>
+        <div class="muted small" id="clockMsg"></div>
+      </div>
+      <div class="card">
+        <h3>Actualización online (Simple API RaceResult)</h3>
+        <label class="field">URL<input type="url" id="cfgApiUrl" placeholder="https://api.raceresult.com/381028/XXXXXXXX"></label>
+        <label class="field">Cada (segundos)<input type="number" id="cfgApiEvery" min="15" step="5"></label>
+        <label class="check"><input type="checkbox" id="cfgApiOn"> Activar actualización automática</label>
+        <label class="check"><input type="checkbox" id="cfgBibList"> La URL devuelve solo los bibs que ya pasaron este Timing Point</label>
+        <button class="btn" id="btnApiTest">Probar ahora</button>
+        <div class="muted small" id="apiMsg"></div>
+        <details class="small"><summary>Cómo configurarlo en RaceResult</summary>
+          <ol>
+            <li>Crea una lista (p.ej. <i>App|Estado TP</i>) con columnas: <b>Bib</b>, <b>Status</b> y una columna por punto con el <b>mismo nombre del Timing Point o del Split</b> (TP_GATUN, ELValle…) que muestre el tiempo del split (vacía si no pasó).</li>
+            <li>En <b>Basic Settings → Access Rights/Simple API</b> agrega una llave con URL <code>lists/create?listname=App%7CEstado%20TP&amp;format=csv</code>.</li>
+            <li>Copia aquí la URL pública que muestra RaceResult (api.raceresult.com/…).</li>
+          </ol>
+          <p>También vale una lista filtrada que devuelva solo los bibs que pasaron este punto (marca la opción correspondiente).</p>
+        </details>
+      </div>
+      <div class="card">
+        <h3>OCR de dorsales</h3>
+        <label class="check"><input type="checkbox" id="cfgOcrAuto"> Escaneo continuo al abrir la cámara</label>
+        <label class="check"><input type="checkbox" id="cfgOcrSave"> Guardar automáticamente si el bib está inscrito y se lee 2 veces seguidas</label>
+        <label class="field">Ignorar repetición del mismo bib durante (s)<input type="number" id="cfgDup" min="0" step="5"></label>
+      </div>
+      <div class="card">
+        <h3>Teclado y avisos</h3>
+        <label class="field">Tamaño de botones
+          <select id="cfgKeySize"><option value="S">Pequeño</option><option value="M">Mediano</option><option value="L">Grande</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="cfgSound"> Sonido al guardar</label>
+        <label class="check"><input type="checkbox" id="cfgVibrate"> Vibración al guardar</label>
+        <label class="check"><input type="checkbox" id="cfgQueue"> GUARDAR asigna el bib al tiempo sin bib más antiguo (modo Fast-tap)</label>
+        <label class="field">Contactos por defecto para estados
+          <input type="tel" id="cfgPhone" placeholder="Teléfono (WhatsApp/SMS) p.ej. 50760000000">
+          <input type="email" id="cfgEmail" placeholder="Correo">
+        </label>
+      </div>
+      <div class="card danger">
+        <h3>Datos</h3>
+        <button class="btn" id="btnClearTp">Borrar registros de este Timing Point</button>
+        <button class="btn" id="btnReset">Reiniciar app (borra todo)</button>
+        <p class="muted small">Versión <span id="appVer"></span> · YourLaps Sports Timing</p>
+      </div>
+    </div>
+
+    <nav class="tabs">
+      <button data-view="v-timing" class="active"><span>⏱</span>Timing</button>
+      <button data-view="v-pending"><span>👥</span>Pendientes</button>
+      <button data-view="v-status"><span>🚩</span>Estados</button>
+      <button data-view="v-export"><span>📤</span>Enviar</button>
+      <button data-view="v-settings"><span>⚙</span>Ajustes</button>
+    </nav>
+  </section>
+
+  <!-- Cámara OCR -->
+  <section id="ocrScreen" class="ocr-screen hidden">
+    <div class="cam-wrap">
+      <video id="video" playsinline muted></video>
+      <div class="guide" id="guide"><span>Encuadra el número del dorsal</span></div>
+      <div class="ocr-status" id="ocrStatus">Cargando OCR…</div>
+    </div>
+    <div class="ocr-panel">
+      <div class="ocr-result">
+        <canvas id="ocrThumb" width="160" height="60"></canvas>
+        <div class="grow">
+          <div class="chips" id="ocrCands"></div>
+          <div class="row gap">
+            <input type="number" inputmode="numeric" id="ocrBib" placeholder="Bib" class="w-bib">
+            <span class="muted small" id="ocrTime"></span>
+          </div>
+          <div class="small" id="ocrWho"></div>
+        </div>
+      </div>
+      <div class="row gap">
+        <button class="btn" id="ocrClose">✕</button>
+        <button class="btn" id="ocrTorch">🔦</button>
+        <button class="btn" id="ocrAuto">Auto</button>
+        <button class="btn stamp grow" id="ocrShot">📸 Capturar</button>
+        <button class="btn save grow" id="ocrSave">✔ Guardar</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="sheet" class="sheet hidden"><div class="sheet-body" id="sheetBody"></div></div>
+  <div id="toast" class="toast hidden"></div>
+</div>
+
+<script src="vendor/sqljs/sql-wasm.js"></script>
+<script src="vendor/tesseract/tesseract.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

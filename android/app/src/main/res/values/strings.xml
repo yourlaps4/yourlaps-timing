@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">YourLaps Timing</string>
+    <string name="title_activity_main">YourLaps Timing</string>
+    <string name="package_name">com.yourlaps.timing</string>
+    <string name="custom_url_scheme">com.yourlaps.timing</string>
+</resources>
